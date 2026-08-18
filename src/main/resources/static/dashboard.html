@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>Merchant Dashboard</title>
+
+</head>
+
+<body>
+
+<h1>Merchant Dashboard</h1>
+
+<p id="result">
+    Loading...
+</p>
+
+
+<script>
+
+    const AUTH_SERVER =
+        "http://localhost:5010/auth";
+
+
+    const accessToken =
+        sessionStorage.getItem(
+            "access_token"
+        );
+    console.log("DashBoard "+accessToken);
+    debugger;
+
+
+    if (!accessToken) {
+
+        window.location.href =
+            "/test/login.html";
+
+    } else {
+
+        fetch(
+            AUTH_SERVER +
+            "/oauth/validateToken",
+            {
+                method: "GET",
+
+                headers: {
+                    "Authorization":
+                        "Bearer " +
+                        accessToken
+                }
+            }
+        )
+            .then(response => {
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        "Invalid token"
+                    );
+                }
+
+                return response.text();
+
+            })
+            .then(data => {
+
+                document.getElementById(
+                    "result"
+                ).innerText = data;
+
+            })
+            .catch(error => {
+
+                console.error(error);
+
+                sessionStorage.clear();
+
+                window.location.href =
+                    "/abc/login.html";
+            });
+
+    }
+
+</script>
+
+</body>
+
+</html>

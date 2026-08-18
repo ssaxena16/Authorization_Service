@@ -1,0 +1,287 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>OAuth Callback</title>
+</head>
+
+<body>
+
+<h2>Processing login...</h2>
+
+<div id="message"></div>
+
+<script>
+
+    const AUTH_SERVER =
+        "http://localhost:5010/auth";
+
+    const CLIENT_ID =
+        "FNP001";
+
+    const REDIRECT_URI =
+        "http://localhost:5010/auth/callback.html";
+
+
+    async function exchangeAuthorizationCode() {
+
+        try {
+
+            /*
+             * 1. Read parameters from URL
+             *
+             * callback.html?code=XXX&state=YYY
+             */
+
+            const params =
+                new URLSearchParams(
+                    window.location.search
+                );
+
+
+            const code =
+                params.get("code");
+
+            const state =
+                params.get("state");
+
+
+            console.log("Authorization Code:", code);
+            console.log("Returned State:", state);
+
+
+            /*
+             * 2. Get state stored during login
+             */
+
+            const storedState =
+                sessionStorage.getItem(
+                    "oauth_state"
+                );
+
+
+            console.log(
+                "Stored State:",
+                storedState
+            );
+
+
+            /*
+             * 3. Validate state
+             */
+
+            if (!state || state !== storedState) {
+
+                throw new Error(
+                    "Invalid OAuth state"
+                );
+            }
+
+
+            /*
+             * 4. Get authorization code
+             */
+
+            if (!code) {
+
+                throw new Error(
+                    "Authorization code not found"
+                );
+            }
+
+
+            /*
+             * 5. Get PKCE verifier
+             */
+
+            const codeVerifier =
+                sessionStorage.getItem(
+                    "oauth_code_verifier"
+                );
+
+
+            console.log(
+                "Code verifier exists:",
+                !!codeVerifier
+            );
+
+
+            if (!codeVerifier) {
+
+                throw new Error(
+                    "PKCE code_verifier not found"
+                );
+            }
+
+
+            /*
+             * 6. Create token request
+             */
+
+            const body =
+                new URLSearchParams();
+
+
+            body.append(
+                "grantType",
+                "authorization_code"
+            );
+
+            body.append(
+                "code",
+                code
+            );
+
+            body.append(
+                "clientId",
+                CLIENT_ID
+            );
+            body.append(
+                "clientSecret",
+                "dRsKEGqWDpLKM4gc0ZknM-qRUdDzmKiEH0xQe5LrlPI"
+            );
+
+            body.append(
+                "redirectUri",
+                REDIRECT_URI
+            );
+
+            body.append(
+                "codeVerifier",
+                codeVerifier
+            );
+
+
+            console.log(
+                "Calling token endpoint..."
+            );
+
+
+            /*
+             * 7. Call Token API
+             */
+
+            const response =
+                await fetch(
+                    AUTH_SERVER + "/oauth/token",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/x-www-form-urlencoded"
+                        },
+
+                        body: body
+                    }
+                );
+
+
+            console.debug(
+                "Token API status:",
+                response.status
+            );
+
+
+            /*
+             * 8. Read response
+             */
+
+            const responseText =
+                await response.text();
+
+
+            console.log(
+                "Token response:",
+                responseText
+            );
+            debugger;
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Token API failed: " +
+                    responseText
+                );
+            }
+            debugger;
+
+            const tokenResponse =
+                JSON.parse(responseText);
+            console.debug("tokenResponse "+tokenResponse);
+
+
+            /*
+             * 9. Save access token
+             */
+
+            sessionStorage.setItem(
+                "access_token",
+                tokenResponse.accessToken
+            );
+
+            console.log("Stored Access toekn: "+tokenResponse.accessToken);
+            debugger;
+
+
+            /*
+             * 10. Save refresh token
+             */
+
+            if (tokenResponse.refresh_token) {
+
+                sessionStorage.setItem(
+                    "refresh_token",
+                    tokenResponse.refreshToken
+                );
+            }
+
+
+            /*
+             * 11. Remove temporary OAuth data
+             */
+
+            sessionStorage.removeItem(
+                "oauth_state"
+            );
+
+            sessionStorage.removeItem(
+                "oauth_code_verifier"
+            );
+
+
+            /*
+             * 12. Redirect dashboard
+             */
+
+            window.location.href =
+                "/auth/dashboard.html";
+
+
+        } catch (error) {
+
+            console.error(
+                "OAuth error:",
+                error
+            );
+
+            document.getElementById(
+                "message"
+            ).innerText =
+                error.message;
+        }
+    }
+
+
+    exchangeAuthorizationCode();
+
+</script>
+
+</body>
+
+</html>
+```

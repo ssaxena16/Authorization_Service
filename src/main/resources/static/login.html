@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Merchant Portal Login</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            min-height: 100vh;
+        }
+
+        .login-container {
+            width: 380px;
+            background: white;
+            padding: 35px;
+            border-radius: 10px;
+
+            box-shadow:
+                    0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+
+            border: 1px solid #ccc;
+            border-radius: 5px;
+
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+
+            border: none;
+            border-radius: 5px;
+
+            background: #1976d2;
+            color: white;
+
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #125ea8;
+        }
+
+        .error {
+            color: #d32f2f;
+            margin-bottom: 15px;
+            text-align: center;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="login-container">
+
+    <h2>Merchant Portal</h2>
+
+    <div id="errorMessage" class="error">
+        Invalid username or password
+    </div>
+
+    <form id="loginForm">
+
+        <div class="form-group">
+
+            <label for="username">
+                Username
+            </label>
+
+            <input
+                    type="text"
+                    id="username"
+                    required
+                    autocomplete="username"
+            >
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="password">
+                Password
+            </label>
+
+            <input
+                    type="password"
+                    id="password"
+                    required
+                    autocomplete="current-password"
+            >
+
+        </div>
+
+        <button type="submit">
+            Login
+        </button>
+
+    </form>
+
+</div>
+
+
+<script>
+
+    const AUTH_SERVER =
+        "http://localhost:5010/auth";
+
+    const CLIENT_ID =
+        "FNP001";
+
+    const REDIRECT_URI =
+        "http://localhost:5010/auth/callback.html";
+
+    const SCOPE =
+        "merchant_api";
+
+
+    /*
+     * Generate random string
+     */
+    function generateRandomString(length = 64) {
+
+        const characters =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+            "abcdefghijklmnopqrstuvwxyz" +
+            "0123456789-._~";
+
+        const randomValues =
+            new Uint8Array(length);
+
+        crypto.getRandomValues(randomValues);
+
+        let result = "";
+
+        for (let i = 0; i < length; i++) {
+
+            result += characters[
+            randomValues[i] % characters.length
+                ];
+        }
+
+        return result;
+    }
+
+
+    /*
+     * Base64 URL encode
+     */
+    function base64UrlEncode(buffer) {
+
+        return btoa(
+            String.fromCharCode(
+                ...new Uint8Array(buffer)
+            )
+        )
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/, "");
+    }
+
+
+    /*
+     * Generate PKCE
+     */
+    async function generatePKCE() {
+
+        const codeVerifier =
+            generateRandomString(64);
+
+        const data =
+            new TextEncoder()
+                .encode(codeVerifier);
+
+        const digest =
+            await crypto.subtle.digest(
+                "SHA-256",
+                data
+            );
+
+        const codeChallenge =
+            base64UrlEncode(digest);
+
+        return {
+            codeVerifier,
+            codeChallenge
+        };
+    }
+
+
+    /*
+     * Login
+     */
+    document
+        .getElementById("loginForm")
+        .addEventListener(
+            "submit",
+            async function(event) {
+
+                event.preventDefault();
+
+                const username =
+                    document
+                        .getElementById("username")
+                        .value;
+
+                const password =
+                    document
+                        .getElementById("password")
+                        .value;
+
+                try {
+
+                    /*
+                     * Generate PKCE
+                     */
+                    const pkce =
+                        await generatePKCE();
+
+
+                    /*
+                     * Generate state
+                     */
+                    const state =
+                        generateRandomString(32);
+
+
+                    /*
+                     * Store verifier.
+                     *
+                     * callback.html needs it
+                     * when exchanging the code.
+                     */
+                    sessionStorage.setItem(
+                        "oauth_code_verifier",
+                        pkce.codeVerifier
+                    );
+
+
+                    /*
+                     * Store state
+                     */
+                    sessionStorage.setItem(
+                        "oauth_state",
+                        state
+                    );
+
+
+                    /*
+                     * Authenticate user
+                     */
+                    const loginResponse =
+                        await fetch(
+                            AUTH_SERVER + "/login",
+                            {
+                                method: "POST",
+
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
+
+                                credentials: "include",
+
+                                body: JSON.stringify({
+                                    username: username,
+                                    password: password
+                                })
+                            }
+                        );
+
+
+                    /*
+                     * Login failed
+                     */
+                    if (!loginResponse.ok) {
+
+                        document
+                            .getElementById(
+                                "errorMessage"
+                            )
+                            .style.display = "block";
+
+                        return;
+                    }
+
+
+                    /*
+                     * Login successful.
+                     *
+                     * Now call /oauth/authorize
+                     */
+                    const params =
+                        new URLSearchParams({
+
+                            response_type: "code",
+
+                            client_id:
+                            CLIENT_ID,
+
+                            redirect_uri:
+                            REDIRECT_URI,
+
+                            scope:
+                            SCOPE,
+
+                            state:
+                            state,
+
+                            code_challenge:
+                            pkce.codeChallenge,
+
+                            code_challenge_method:
+                                "S256"
+                        });
+
+
+                    /*
+                     * IMPORTANT:
+                     *
+                     * This is browser navigation.
+                     */
+                    window.location.href =
+                        AUTH_SERVER +
+                        "/oauth/authorize?" +
+                        params.toString();
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    document
+                        .getElementById(
+                            "errorMessage"
+                        )
+                        .style.display = "block";
+                }
+
+            }
+        );
+
+</script>
+
+</body>
+</html>
